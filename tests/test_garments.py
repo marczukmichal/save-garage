@@ -15,6 +15,7 @@ import synth  # noqa: F401  (puts engine/ on the path)
 import app
 import equip
 import featurelib as fl
+import garment3d as G3
 import garmentdata as G
 import garments as GM
 import items
@@ -107,10 +108,132 @@ class Priority(unittest.TestCase):
         self.assertTrue({g['cat'] for g in self.b['garments']} <= set(self.b['categories']))
 
     def test_no_pictures_in_the_garments(self):
-        # no 3D file and no picture anywhere, only links
+        # no 3D file anywhere; a garment itself carries no picture: the page looks pictures up by the model its name gives
         self.assertNotRegex(json.dumps(self.b), r'\.glb\b')
         self.assertNotRegex(json.dumps(self.b['garments']), r'\.(?:webp|png|jpe?g|glb)\b')
-        self.assertEqual(set(self.b['explorer']), {'item', 'outfit'})
+        self.assertEqual(set(self.b['explorer']), {'item', 'outfit', 'look'})
+
+
+class Preview3D(unittest.TestCase):
+    """garment3d.PIECES and 'piece3d': the 3D customizer's pieces, linked only through a garment's own name."""
+    @classmethod
+    def setUpClass(cls):
+        cls.b = GM.build()
+        cls.g = {g['id']: g for g in cls.b['garments']}
+
+    def test_pieces_belong_to_their_model(self):
+        body = {'jason': 'mr1', 'lucia': 'fr1'}
+        for who, models in G3.PIECES.items():
+            self.assertIn(who, body)
+            for key, pieces in models.items():
+                self.assertEqual(key.split('_')[1], body[who], key)
+                self.assertTrue(pieces)
+                for pid, slot, n in pieces:
+                    self.assertRegex(pid, r'^(?:player_story000_0[01]_)?%s_[a-z0-9_]+(?:-[0-9a-f]{6})?$' % re.escape(key))
+                    self.assertFalse(pid.startswith('cs_'))
+                    self.assertRegex(slot, r'^[a-z]+$')
+                    self.assertGreaterEqual(n, 0)
+                self.assertEqual([p[2] for p in pieces], sorted((p[2] for p in pieces), reverse=True), key)   # most-used first
+
+    def test_piece_only_from_the_garments_own_name(self):
+        seen = 0
+        for h, g in self.g.items():
+            p = g.get('piece3d')
+            m = PATTERN.match(g.get('name') or '')
+            if not m:
+                self.assertIsNone(p, h)            # no name (costume pieces, candidates): nothing to show
+                continue
+            key = '%s_%s_%s' % m.groups()[:3]
+            who = GM.BODY_WHO.get(m.group(2))
+            pieces = G3.PIECES.get(who, {}).get(key)
+            if not pieces:
+                self.assertIsNone(p, h)
+                continue
+            seen += 1
+            self.assertEqual(p, [who, pieces[0][0], pieces[0][1], len(pieces)], h)
+        self.assertGreater(seen, 1000)
+
+    def test_examples(self):
+        self.assertEqual(self.g['5d61ba5b']['piece3d'], ['lucia', 'basebottomstights_fr1_002_stockings_lw_long_full', 'tights', 1])
+        gloves = self.g['d63d6549']['piece3d']                   # 0xD63D6549: one of four pieces, its colour not known
+        self.assertEqual(gloves[0], 'jason')
+        self.assertEqual(gloves[2:], ['gloves', 4])
+        for h in ('bb95c020', 'fc317d49', 'bdfb6b05', 'e91b96f1', '5fbc5b9f'):   # candidates' models are never used
+            self.assertNotIn('piece3d', self.g[h])
+        self.assertNotIn('piece3d', self.g['b348c562'])          # the skirt: the customizer has no piece of its model
+        self.assertEqual(self.b['explorer']['look'], 'https://six.mics.dev/customize?who={who}&mix={mix}')
+
+    def test_not_used_by_the_editors(self):
+        root = Path(__file__).resolve().parents[1] / 'engine'
+        users = sorted(p.name for p in root.glob('*.py') if re.search(r'\bgarment3d\b', p.read_text(encoding='utf-8')))
+        self.assertEqual(users, ['garments.py'])
+
+
+class Pictures(unittest.TestCase):
+    """build()['pictures']: the site's picture paths as its lists give them, per model, and nothing for a garment without
+    a name of its own."""
+    THUMB = re.compile(r'^[a-z0-9_-]+(?:/[a-z0-9_.-]+)*\.webp$')
+
+    @classmethod
+    def setUpClass(cls):
+        cls.b = GM.build()
+        cls.P = cls.b['pictures']
+        cls.g = {g['id']: g for g in cls.b['garments']}
+
+    def pics(self, g):                      # what the page shows for a garment (ui/app.js gxPicsOf)
+        if not g.get('model'):
+            return []
+        key = '%s_%s_%s' % (g['type'], g['body'], g['model'])
+        return self.P['pieces'].get(key, []) + self.P['models'].get(key, [])
+
+    def test_bases_and_paths(self):
+        self.assertEqual(self.P['base'], {'piece': 'https://six.mics.dev/explorer/assets/customizer/', 'model': 'https://six.mics.dev/explorer/'})
+        files = [f for v in self.P['pieces'].values() for f in v] + [f for v in self.P['models'].values() for f in v] + self.P['more']
+        self.assertEqual(len(files), len(G3.PIECE_THUMBS) + len(G3.MODEL_THUMBS))
+        for name, path in files:
+            self.assertRegex(path, self.THUMB)
+            self.assertNotIn('..', path)
+        for who, models in G3.PIECES.items():            # the customizer's own path for each piece, kept as it gives it
+            for pieces in models.values():
+                for pid, _, _ in pieces:
+                    self.assertEqual(G3.PIECE_THUMBS[pid], '%s/thumbs/%s.webp' % (who, pid))
+
+    def test_keyed_by_model(self):
+        self.assertEqual(set(self.P['pieces']), {k for m in G3.PIECES.values() for k in m})
+        for key, pieces in self.P['pieces'].items():      # most-used first, as PIECES
+            who = GM.BODY_WHO[key.split('_')[1]]
+            self.assertEqual([p[0] for p in pieces], [p[0] for p in G3.PIECES[who][key]])
+        for key, files in self.P['models'].items():
+            for name, _ in files:
+                self.assertEqual('%s_%s_%s' % GM.DRAWABLE.match(name).groups(), key, name)
+            if key in G.LINKS:                            # the model page's file first
+                self.assertEqual(files[0][0], G.LINKS[key])
+        for name, _ in self.P['more']:
+            self.assertIsNone(GM.DRAWABLE.match(name), name)
+
+    def test_only_a_garments_own_name_gives_pictures(self):
+        withp = [h for h, g in self.g.items() if self.pics(g)]
+        self.assertGreater(len(withp), 2000)
+        for h in ('bb95c020', 'fc317d49', 'bdfb6b05', 'e91b96f1', '5fbc5b9f', '5981b546'):   # costume pieces, candidates
+            self.assertEqual(self.pics(self.g[h]), [], h)
+        self.assertEqual(self.pics(self.g['b348c562']), [])               # the skirt: the site has no picture of its model
+
+    def test_examples(self):
+        fish = self.pics(self.g['5d61ba5b'])
+        self.assertEqual(fish[0], ['basebottomstights_fr1_002_stockings_lw_long_full', 'lucia/thumbs/basebottomstights_fr1_002_stockings_lw_long_full.webp'])
+        self.assertTrue(fish[1][1].startswith('assets/thumbs_hq/') and 'basebottomstights_fr1_002_stockings' in fish[1][1])
+        gloves = self.pics(self.g['d63d6549'])                            # four customizer pieces: which one it is isn't known
+        self.assertEqual([p[0] for p in gloves[:4]], [p[0] for p in G3.PIECES['jason']['glovessports_mr1_001']])
+        self.assertEqual(len(G3.PIECES['jason']['glovessports_mr1_001']), 4)
+
+    def test_page_loads_them_as_plain_images(self):
+        js = (Path(__file__).resolve().parents[1] / 'ui' / 'app.js').read_text(encoding='utf-8')
+        img = re.search(r'const gxImg = p => `(<img [^`]+>)`', js).group(1)
+        for a in ('loading="lazy"', 'decoding="async"', 'referrerpolicy="no-referrer"', 'alt=""'):
+            self.assertIn(a, img)
+        self.assertNotIn('crossorigin', img)                              # the site sends no CORS headers
+        self.assertIn("pics: false", js)                                  # off until the person turns them on
+        self.assertIn("document.addEventListener('error'", js)
 
 
 class EngineUntouched(unittest.TestCase):

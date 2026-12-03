@@ -189,23 +189,31 @@ Only the ten ordinary ammo types with known full loads are offered (`pistol`, `r
 
 ## GET /api/garments
 
-Notes on garments, as data (engine/garments.py, read only, the same for every save): every garment the app knows, the bundled
+The clothing catalogue (engine/garments.py, read only, the same for every save): every garment the app knows, the bundled
 saved outfits with their garments, the StateName words and the categories. Nothing here is used to decide what an edit
 writes. A garment carries the name of one 3D model file (`link`) for a link to that model's page on GTA VI Explorer
-(`explorer.item` + `link`), which shows the model in a colour the site picked. No picture is bundled. The page doesn't show any of this yet.
+(`explorer.item` + `link`), which shows the model in a colour the site picked. No picture is bundled (GTA VI Explorer
+grants no licence for them): `pictures` lists only the paths of the site's pictures, which the page loads from the site
+when the person turns pictures on.
 
 ```jsonc
 {
   "garments": [{"id": "5d61ba5b", "label": "Fishnet stockings", "name": "garment_s01_basebottomstights_fr1_002_001",
                 "nameFrom": "search", "grade": "confirmed", "type": "basebottomstights", "body": "fr1", "model": "002",
                 "colour": "001", "cat": "underwear", "kind": "clothing", "who": ["lucia"], "slot": "75eb6957",
-                "tags": ["edited"], "inCatalogue": true, "note": "…", "link": "basebottomstights_fr1_002_stockings_lw_long_full"}, …],
+                "tags": ["edited"], "inCatalogue": true, "note": "…", "link": "basebottomstights_fr1_002_stockings_lw_long_full",
+                "piece3d": ["lucia", "basebottomstights_fr1_002_stockings_lw_long_full", "tights", 1]}, …],
   "outfits": [{"id": "j-880274e1", "who": "jason", "name": "Jumpsuit", "slot": "880274e1",
                "kits": [["fe635241", "44e21c90"], …], "explorer": [169, 4, 4]}, …],
   "states": {"44e21c90": "base", "026594cd": "down", …},
   "slots": {"75eb6957": "slotid_wardrobe_undergarments_lower", …},
   "categories": ["tops", …, "piercings", "costume"],
-  "explorer": {"item": "https://six.mics.dev/clothes?item=", "outfit": "https://six.mics.dev/customize?who={who}&outfit={n}"}
+  "explorer": {"item": "https://six.mics.dev/clothes?item=", "outfit": "https://six.mics.dev/customize?who={who}&outfit={n}",
+               "look": "https://six.mics.dev/customize?who={who}&mix={mix}"},
+  "pictures": {"base": {"piece": "https://six.mics.dev/explorer/assets/customizer/", "model": "https://six.mics.dev/explorer/"},
+               "pieces": {"glovessports_mr1_001": [["glovessports_mr1_001_short_full-c11dc8", "jason/thumbs/glovessports_mr1_001_short_full-c11dc8.webp"], …], …},
+               "models": {"basebottomstights_fr1_002": [["basebottomstights_fr1_002_stockings_lw_long_full", "assets/thumbs_hq/clothing_a3c1b338_basebottomstights_fr1_002_stockings_lw_long_full_f.webp"]], …},
+               "more": [["cs_lucia_jacketbiker_fr1_000_regular_c_hl_long_full", "assets/thumbs_hq/…"], …]}
 }
 ```
 
@@ -219,6 +227,23 @@ body code). `outfits` lists the bundled outfits that hold the garment and `state
 `candidates` (on a few costume pieces) are model files it may be, never shown as its own. An outfit's `explorer` is
 [the game outfit number on GTA VI Explorer whose models include every named garment of it, the named garments, all its
 garments]: a candidate, as unnamed pieces are not compared.
+
+`piece3d` (a named garment whose model GTA VI Explorer's 3D outfit customizer has; engine/garment3d.py, made by
+tools/gen_garment3d.py) is [the character whose body the name is for, the customizer's piece id, its customizer slot, how
+many pieces the site has for that model]. It is always the model's most-used piece. That is a fixed choice, not a match:
+no source says which drawable, colour or variant a garment hash is. A candidate model never gives a piece. The page puts an
+outfit's pieces into `explorer.look` (`mix` = piece ids joined by `~`, one garment per customizer slot) and lists every
+other garment with the reason it isn't shown.
+
+`pictures` (engine/garment3d.py, from the site's customizer.json and clothes.json; each path exactly as those lists give
+it): per model (`type_body_number`), the customizer's pieces (`pieces`, under `base.piece`, most-used first) and the site's
+model files (`models`, under `base.model`, the model page's file first); `more` holds the files no player model name
+gives (cutscene characters', other bodies'). The page looks a garment up by the model its own name gives, so a candidate
+model or a costume piece gets no picture; it shows the first, marked "1/N" when the model has N, since which colour and
+variant the garment is isn't known. Pictures are off until the person turns them on (kept in the browser's
+localStorage), load lazily without a referrer, and fall back to the category's drawing when one fails. The person can
+pick a picture for any garment from all of them; that pick stays in the browser's localStorage, is marked as theirs and
+changes nothing else.
 
 ## GET /api/items/catalog
 

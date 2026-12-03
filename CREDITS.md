@@ -18,7 +18,7 @@ app's Credits view lists the same projects and contributors.
 | **[gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory)** | [Noamb15](https://github.com/Noamb15) | MIT | Save Garage reads and writes the game's save container with code ported from it, for saves from an Xbox, VIctory and Whiplash. |
 | **[SaveRift native vehicle catalog](https://github.com/Joshhooger/HTOS-web/tree/main/static/gta6-cars/native)** | SaveRift contributors | Apache-2.0 | Stock vehicle part lists and configuration hashes (`engine/garagestock.py`) so added garage cars spawn complete with wheels, tyres, doors and bodywork. |
 | **[Neon Tide](https://github.com/NeonTideVI/neon-tide)** | [NeonTideVI](https://github.com/NeonTideVI) | GPL-3.0-or-later | Base wear-row findings, shared community vehicle part lists for `garage_seen` models absent from the native catalog and `garagedata.DONORS`, and the police look: the patrol Tempesta's and '19 Buffalo's part lists, the rows of a game-made Tempesta and the record number in bytes 24-25 (`engine/garagepolice.py`). |
-| **[gta6-hash-database](https://github.com/NotHGM/gta6-hash-database)** | [NotHGM](https://github.com/NotHGM) | MIT | The clothing data (`engine/garmentdata.py`) names garments by hashing over the game's model file names it lists, and links each garment to its model. |
+| **[gta6-hash-database](https://github.com/NotHGM/gta6-hash-database)** | [NotHGM](https://github.com/NotHGM) | MIT | The Clothing catalogue names garments by hashing over the game's model file names it lists, and links each garment to its model. |
 
 In detail:
 
@@ -66,7 +66,7 @@ In detail:
 | Name | What it is | What it does for Save Garage |
 |---|---|---|
 | **[GarlicSaves](https://garlicsaves.com)** | Online service | Decrypts and re-encrypts saves and derives Data Transfer keys. Save Garage signs in to it with your own GarlicSaves account and sends the worker key GarlicSaves gives that sign-in. |
-| **[GTA VI Explorer](https://six.mics.dev)** | Fan website about the game's files | Its data for the game's own outfits gave the model, colour and hash of unnamed costume pieces (`docs/outfit-notes.md`). The clothing data links each garment to its model's page there, and some saved outfits to the game outfit with the same models. Only addresses are bundled: model file names and outfit numbers in `engine/garmentdata.py`. |
+| **[GTA VI Explorer](https://six.mics.dev)** | Fan website about the game's files | Its data for the game's own outfits gave the model, colour and hash of unnamed costume pieces (`docs/outfit-notes.md`). The Clothing catalogue links each garment to its model's page there, some saved outfits to the game outfit with the same models, and an outfit's named garments to its 3D outfit customizer. With Pictures turned on in the catalogue (off by default), the person's browser loads the site's pictures of a garment's model from the site. Its pictures belong to Rockstar Games and the site grants no licence for them, so none is bundled, and its 3D models aren't used. Only addresses are bundled: model file names, outfit numbers, the customizer's piece ids (a model file name plus the site's colour) with their customizer slots, and the paths of the site's pictures as its own lists give them, in `engine/garment3d.py`. |
 | **[GTA Fits](https://gtafits.com)** | Fan website about the game's clothes | Its pictures, named by garment hash, showed which garments exist as items and what colour they are (`docs/outfit-notes.md`). Nothing from it is bundled. |
 | **[psutil](https://github.com/giampaolo/psutil)** | Python library by Giampaolo Rodola, BSD 3-Clause License (its licence is in the package) | Finds the IPv6 address of the network adapter a PS5 uses when it asks for IPv6 data. |
 
@@ -142,7 +142,8 @@ These are not covered by the GPL, which covers Save Garage's own code and drawin
   Garage is not made, approved or endorsed by Rockstar Games or Take-Two Interactive.
 - [`ui/art/CREDITS.md`](ui/art/CREDITS.md) credits every image, with a link to its source and its uploader, and the
   app shows the same credits in its Credits view.
-- The Save Garage wordmark, the app icon and the gun and ammo icons were drawn for Save Garage. `tools/make_art.py`
+- The Save Garage wordmark, the app icon, the gun and ammo icons and the clothing drawings for bottoms, hats,
+  underwear, piercings and other clothing were drawn for Save Garage (the other clothing drawings are Lucide's). `tools/make_art.py`
   draws the scene of the README banner; it contains no game assets.
 
 ## Licence

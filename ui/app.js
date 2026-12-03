@@ -2360,7 +2360,9 @@
                    {id: 'equip', name: 'Equip item by hash', count: () => null, picked: (s, who) => (draftOf(s.file).equip?.[who]?.equip?.length || 0) + (draftOf(s.file).equip?.[who]?.unequip?.length || 0),
                     main: (s, who) => eqMain(s, who)},
                    {id: 'outfit-editor', name: 'Outfit editor', count: () => null, picked: (s, who) => Object.keys(draftOf(s.file).outfitEditor?.[who]?.slots || {}).length,
-                    main: (s, who) => oeMain(s, who)}];
+                    main: (s, who) => oeMain(s, who)},
+                   {id: 'garments', name: 'Clothing catalogue', count: (s, who) => GX.data?.garments ? GX.data.garments.filter(g => g.who.includes(who)).length : null,
+                    main: (s, who) => gxMain(s, who)}];
   const WD_TAG = {game: 'Game save', edited: 'Edited saves only', edition: 'Edition or bonus', story: 'Story item'};
   const WD_LEGEND = {game: 'Seen in a game-written save.', edited: 'Only seen in edited saves: the game may drop it.', edition: 'Edition or bonus item.',
     story: 'Story item: adding it before its mission may clash.'};
@@ -2755,7 +2757,9 @@
     const staged = [...(d.equip || []).map(h => ['Equip', h]), ...(d.unequip || []).map(h => ['Unequip', h])];
     const status = {worn: 'Worn', owned: 'In the wardrobe, not worn', not_owned: 'Not in the wardrobe', half: 'Half worn (one mark only)'};
     const locked = (d.equip?.length || 0) + (d.unequip?.length || 0) > 0;      // the options are part of what was checked when staging
-    const card = !it ? '' : `<div class="callout ${it.known && it.compatible ? '' : 'danger'}"><p><b data-no-i18n>${esc(it.known ? it.name : 'Unknown item')}</b> <span class="fig" data-no-i18n>0x${esc(it.hash.toUpperCase())}</span></p>
+    const gi = it ? gx(it.hash) : null;              // what the clothing catalogue knows (a name, a costume piece's evidence)
+    const card = !it ? '' : `<div class="callout ${it.known && it.compatible ? '' : 'danger'}"><div class="gx-eq">${gxChip(it.hash, it.state, it.known ? it.name : null)}</div>
+      <p><b data-no-i18n>${esc(gi?.label || (it.known ? it.name : 'Unknown item'))}</b> <span class="fig" data-no-i18n>0x${esc(it.hash.toUpperCase())}</span></p>
       ${it.known ? `<ul class="note">
         <li>Slot: <span data-no-i18n>${esc((it.slotName || it.slot).replace(/^slotid_wardrobe_/, '').replace(/_/g, ' '))}</span></li>
         ${it.state !== undefined ? `<li>How it’s worn (StateName): ${it.state ? `<span class="fig" data-no-i18n>0x${esc(it.state.toUpperCase())}</span>, ` : 'unknown, '}${esc(it.stateWhy || '')}</li>` : ''}
@@ -2763,7 +2767,7 @@
         <li>${esc(status[it.status] || it.status)}${it.keptElsewhere ? ' (the game keeps this slot outside the outfit in this save: it can’t be changed here)' : ''}</li>
         ${it.tags.includes('edited') ? '<li>Only seen in edited saves, never in a game-written one.</li>' : ''}
         <li>${it.verified ? 'Verified: ' + esc(it.evidence) : 'Unverified: no game-written save shows this slot worn. The worn marks are copied from the vest’s.'}</li>
-        ${it.conflicts.rows.length || it.conflicts.kits.length ? `<li>Equipping takes off ${nf.format(new Set([...it.conflicts.rows, ...it.conflicts.kits]).size)} other item(s) at the same slot.</li>` : ''}</ul>` : `<p class="note">Not in the item catalogue.</p>`}
+        ${it.conflicts.rows.length || it.conflicts.kits.length ? `<li>Equipping takes off ${nf.format(new Set([...it.conflicts.rows, ...it.conflicts.kits]).size)} other item(s) at the same slot.</li>` : ''}</ul>` : `<p class="note">${esc(gi ? 'Not in the item catalogue. Its details above say what is known of it.' : 'Not in the item catalogue.')}</p>`}
       ${mine.refused ? `<p class="note">Can’t be applied yet: ${esc(eqErr[mine.refused] || mine.refused)}</p>` : mine.preview?.length ? `<p class="note">Preview: ${mine.preview.map(p => esc(p.label)).join('; ')}</p>` : ''}</div>`;
     const err = mine?.error ? `<div class="callout danger">${esc(eqErr[mine.error] || 'Couldn’t look this up (' + mine.error + ').')}</div>` : '';
     return `<div class="section-head of-head"><h3>Equip item by hash</h3>${riskTag('caution')}
@@ -2787,7 +2791,7 @@
     const found = q.length < 2 || !WDX ? [] : [...WDX.byId.values()].filter(e => e.l === 4 && e.c.includes(code)
       && (e.id.includes(q.replace(/^0x/, '')) || wdName(e, S.catalog.types).toLowerCase().includes(q) || (e.n || '').includes(q) || e.cat.includes(q) || slotHint(e).includes(q))).slice(0, 20);
     return `<search class="row"><label class="vh" for="eq-q">Search the catalogue</label><input id="eq-q" type="search" class="in" data-eq-q placeholder="Search the catalogue (name, type or hash)" value="${esc(EQ.q)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></search>
-      ${found.length ? `<ul class="oe-found">${found.map(e => `<li><button class="btn small quiet" data-act="eq-pick" data-id="${e.id}">Use</button> <span data-no-i18n>${esc(wdName(e, S.catalog.types))}</span> <span class="fig" data-no-i18n>0x${e.id.toUpperCase()}</span> <span class="note">${esc(e.cat)}</span></li>`).join('')}</ul>`
+      ${found.length ? `<ul class="oe-found">${found.map(e => `<li><button class="btn small quiet" data-act="eq-pick" data-id="${e.id}">Use</button> ${gxThumb(gx(e.id))}<span data-no-i18n>${esc(gx(e.id)?.label || wdName(e, S.catalog.types))}</span> <span class="fig" data-no-i18n>0x${e.id.toUpperCase()}</span> <span class="note">${esc(e.cat)}</span></li>`).join('')}</ul>`
         : q.length >= 2 ? '<p class="note">Nothing in the catalogue matches.</p>' : ''}`;
   }
   async function eqLookup(s, who, hash, mode) {
@@ -2825,6 +2829,245 @@
       cur[mode].push(h);
       wdRender(true);
     }
+  }
+  // ---- Clothing catalogue (engine/garments.py, GET /api/garments, read only): every garment the app knows, with its category,
+  // hash, the model and colour numbers of its name, who can wear it, where its name comes from and how sure that is, the
+  // bundled outfits that hold it and a link to its model's page on GTA VI Explorer. A garment shows its category's drawing;
+  // with Pictures turned on (off by default, kept in this browser), the browser loads GTA VI Explorer's picture of the
+  // model the garment's own name gives (garments.py 'pictures'), marked "1/N" when the model has N pictures, since which
+  // colour and variant a garment is isn't known; a missing picture falls back to the drawing. The person can pick a picture
+  // for any garment themselves (GX.mine, kept in this browser): it is marked as theirs everywhere and changes nothing else.
+  // Read once, like the item catalogue; the Outfit editor, Saved outfits and Equip item by hash use it for their garments
+  const GX = {data: null, byId: null, loading: false, q: '', cat: '', colour: '', who: 'this', named: false, tab: 'garments', limit: 60,
+    pics: false, mine: {}, failed: new Set(), pickQ: '', pic: new Map(), picsOf: new Map(), picAll: []};
+  const GX_PAGE = 60;
+  const GX_PICS_KEY = 'save-garage-garment-pictures', GX_MINE_KEY = 'save-garage-garment-picture-picks';
+  try {
+    GX.pics = localStorage.getItem(GX_PICS_KEY) === '1';
+    const m = JSON.parse(localStorage.getItem(GX_MINE_KEY) || '{}');
+    if (m && typeof m === 'object' && !Array.isArray(m)) for (const [h, k] of Object.entries(m)) if (/^[0-9a-f]{8}$/.test(h) && typeof k === 'string') GX.mine[h] = k;
+  } catch { /* private mode: pictures off, no picks */ }
+  const gxSavePics = () => { try { localStorage.setItem(GX_PICS_KEY, GX.pics ? '1' : '0'); localStorage.setItem(GX_MINE_KEY, JSON.stringify(GX.mine)); } catch { /* private mode */ } };
+  const GX_CAT = {tops: 'Tops', bottoms: 'Bottoms', shoes: 'Shoes', hats: 'Hats and masks', glasses: 'Glasses', jewellery: 'Jewellery and watches',
+    underwear: 'Underwear and swimwear', bags: 'Bags and gloves', other: 'Other clothing', piercings: 'Piercings', costume: 'Costume pieces'};
+  const GX_GRADE = {confirmed: ['Confirmed', 'Two independent proofs (see the note).'], ps5: ['Seen on a PS5', 'A player saw it in the game.'],
+    candidate: ['Candidate', 'A likely reading, not proven.'], family: ['Name found by hash', 'Found by hashing the naming pattern; other colours of the same model are named too.'],
+    single: ['Name found by hash', 'Found by hashing the naming pattern; the only named colour of its model.']};
+  const GX_FROM = {catalogue: 'the item catalogue', outfits: 'the bundled outfits’ names', search: 'a hash search over the game’s model names'};
+  function gxLoad() {
+    if (GX.data || GX.loading) return;
+    GX.loading = true;
+    api('/api/garments').then(d => {
+      GX.data = d;
+      const unnamed = g => /^(Unnamed|Costume piece)/.test(g.label) ? 1 : 0;   // the grid lists named garments first, by name
+      d.garments.sort((a, b) => unnamed(a) - unnamed(b) || a.label.localeCompare(b.label, 'en') || (a.model || '').localeCompare(b.model || '') || (a.colour || '').localeCompare(b.colour || '') || a.id.localeCompare(b.id));
+      GX.byId = new Map(d.garments.map(g => [g.id, g]));
+      GX.outfit = new Map(d.outfits.map(o => [o.id, o]));
+      for (const g of d.garments) g.text = `${g.label} ${g.name || ''} ${g.id} 0x${g.id} ${g.type || ''} ${GX_CAT[g.cat] || ''} ${d.slots[g.slot] || ''} ${g.note || ''}`.toLowerCase();
+      const P = d.pictures;                          // the site's picture paths: per model, the customizer's pieces then its files
+      const add = (key, list, kind, base) => {
+        const ps = list.map(([name, path]) => { const x = {key: kind + ':' + name, name, url: base + path}; GX.pic.set(x.key, x); return x; });
+        if (key) GX.picsOf.set(key, [...(GX.picsOf.get(key) || []), ...ps]);
+      };
+      if (P) {
+        for (const [k, l] of Object.entries(P.pieces)) add(k, l, 'p', P.base.piece);
+        for (const [k, l] of Object.entries(P.models)) add(k, l, 'm', P.base.model);
+        add('', P.more, 'm', P.base.model);
+        GX.picAll = [...GX.pic.values()];
+      }
+    }).catch(e => { GX.data = {failed: e.code || 'request_failed'}; })
+      .finally(() => { GX.loading = false; if (S.tab === 'wardrobe') wdRender(true); });
+  }
+  const gx = id => { gxLoad(); return GX.byId?.get(String(id || '').replace(/^0x/i, '').toLowerCase().padStart(8, '0')) || null; };
+  const gxGlyph = g => !g ? 'g-other' : g.cat === 'bags' ? (/^gloves/.test(g.type || '') || g.slot === 'f5da1b9e' ? 'g-gloves' : 'g-bag')
+    : g.cat === 'tops' ? 'shirt' : 'g-' + ({hats: 'hat', glasses: 'glasses', jewellery: 'gem', piercings: 'piercing'}[g.cat] || g.cat);
+  // a garment's pictures: those of the model its own name gives (never a candidate's), and the one it shows: the person's
+  // own pick, else its model's first (a fixed choice). null: pictures off, or none
+  const gxPicsOf = g => g?.model ? GX.picsOf.get(`${g.type}_${g.body}_${g.model}`) || [] : [];
+  const gxMine = g => g && GX.pic.get(GX.mine[g.id]) || null;
+  function gxPic(g) {
+    if (!GX.pics) return null;
+    const mine = gxMine(g), all = mine ? [] : gxPicsOf(g);
+    return mine ? {p: mine, mine: true, n: 1} : all.length ? {p: all[0], mine: false, n: all.length} : null;
+  }
+  const gxImg = p => `<img class="gx-img" src="${esc(p.url)}" alt="" width="160" height="160" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+  const gxThumb = (g, big) => {
+    const s = gxPic(g), on = s && !GX.failed.has(s.p.url);
+    const tag = !on ? '' : s.mine ? `<span class="gx-pic-tag">${ic('user')}</span>` : s.n > 1 ? `<span class="gx-pic-tag">1/${s.n}</span>` : '';
+    return `<span class="gx-thumb gx-c-${esc(g?.cat || 'other')}${big ? ' big' : ''}${on ? ' pic' + (s.mine ? ' mine' : '') : ''}" aria-hidden="true">${ic(gxGlyph(g))}${on ? gxImg(s.p) + tag : ''}</span>`;
+  };
+  const gxMineNote = g => GX.pics && gxMine(g) ? 'picture: your pick' : '';
+  const gxNums = g => g?.model ? `model ${g.model} · colour ${g.colour}` : '';
+  const gxState = st => st ? (GX.data?.states?.[st] || '0x' + st.toUpperCase()) : '';
+  const gxBadge = g => g?.grade ? `<span class="wd-tag gx-grade gx-grade--${esc(g.grade)}">${esc(GX_GRADE[g.grade][0])}</span>` : '';
+  const gxOutfitName = id => { const o = GX.outfit?.get(id); return o ? `${o.name || 'Outfit'} (${whoName(o.who)})` : id; };
+  // a garment as a small button that opens its details: drawing, name, numbers (state: how an outfit wears it)
+  function gxChip(id, state, fallback, hashShown) {      // hashShown: the row already shows the hash
+    const g = gx(id), t = g || {id: String(id || '').replace(/^0x/i, '').toLowerCase().padStart(8, '0'), cat: 'other'};   // t: a hash the catalogue doesn't list keeps the person's own pick
+    const label = g?.label || fallback || 'Unknown garment', generic = !g?.model && /^(Unnamed|Costume piece|Unknown)/.test(label);
+    const sub = [gxNums(g) || (generic && !hashShown ? '0x' + String(id).toUpperCase() : ''), state && state !== '44e21c90' ? 'worn: ' + gxState(state) : '', gxMineNote(t)].filter(Boolean).join(' · ');
+    return `<button type="button" class="gx-chip" data-act="gx-open" data-id="${esc(id)}" data-state="${esc(state || '')}">
+      ${gxThumb(t)}<span class="gx-chip-txt"><span class="nm" data-no-i18n>${esc(label)}</span>${sub ? `<span class="sub" data-no-i18n>${esc(sub)}</span>` : ''}</span>${g?.grade === 'candidate' ? gxBadge(g) : ''}</button>`;
+  }
+  // an outfit on GTA VI Explorer's 3D outfit customizer (a link, never a match): each named garment's first piece there
+  // (garments.py 'piece3d'), one garment per customizer slot, and why each other garment isn't shown. kits: [[id, state], ...]
+  function gxLook(who, kits) {
+    const shown = [], missing = [], bySlot = {};
+    for (const k of kits) {
+      const id = String(Array.isArray(k) ? k[0] : k).replace(/^0x/i, '').toLowerCase().padStart(8, '0'), g = gx(id), p = g?.piece3d;
+      const nm = g?.label || 'Unknown garment';
+      const why = !g?.name ? 'No name hashes to it yet, so its model isn’t known.' : !g.model ? 'Its name doesn’t give a model.'
+        : !p ? 'The customizer has no piece of its model.' : p[0] !== who ? `Its name is for ${whoName(p[0])}’s body.`
+        : bySlot[p[2]] ? `It shares a customizer slot with ${bySlot[p[2]]}, which is shown.` : '';
+      if (why) missing.push([id, nm, why]);
+      else { bySlot[p[2]] = nm; shown.push({id, piece: p[1], n: p[3]}); }
+    }
+    const url = shown.length ? GX.data.explorer.look.replace('{who}', who).replace('{mix}', shown.map(x => x.piece).join('~')) : '';
+    return {shown, missing, url};
+  }
+  function gxLookHtml(who, kits) {
+    if (!GX.data?.explorer?.look || !kits?.length) return '';
+    const L = gxLook(who, kits), n = L.shown.length, many = L.shown.filter(x => x.n > 1).length;
+    return `<div class="gx-look">
+      ${n ? `<p><a class="btn small" href="${esc(L.url)}" target="_blank" rel="noopener noreferrer">3D preview on GTA VI Explorer${ic('external', 1)}</a></p>
+        <p class="note">${esc(`Shows ${n} of ${kits.length} garments.`)} The colours and variants are the site’s and aren’t matched to this outfit${many ? `: ${esc(`${many} of them have more than one piece there, and the first is used`)}` : ''}. The 3D view needs a free Discord sign-in there, and the site adds its own underwear where nothing covers it.</p>`
+        : '<p class="note">None of these garments has a piece in GTA VI Explorer’s 3D customizer.</p>'}
+      ${L.missing.length ? `<details><summary>${esc(`Not shown (${L.missing.length})`)}</summary><ul>${L.missing.map(([id, nm, why]) =>
+        `<li><span data-no-i18n>${esc(nm)}</span> <span class="fig" data-no-i18n>0x${esc(id.toUpperCase())}</span>: ${esc(why)}</li>`).join('')}</ul></details>` : ''}
+    </div>`;
+  }
+  // the details dialog's pictures: off (and how to turn them on), the person's own pick, all the pictures of the garment's
+  // model (which one it is isn't known), or why there is none; then a search to pick one by hand
+  const gxFig = (p, g) => `<li><button type="button" class="gx-fig" data-act="gx-pick" data-id="${esc(g.id)}" data-key="${esc(p.key)}" aria-pressed="${GX.mine[g.id] === p.key}">
+    <span class="gx-fig-img">${GX.failed.has(p.url) ? '' : gxImg(p)}<span class="gx-na">Not available</span></span><span class="nm" data-no-i18n>${esc(p.name)}</span></button></li>`;
+  function gxPickList(g) {
+    const q = GX.pickQ.trim().toLowerCase().replace(/\s+/g, '_');
+    if (q.length < 2) return '<li class="note">Type at least 2 letters of a model file name, for example a type word such as gloves or hat.</li>';
+    const hits = GX.picAll.filter(p => p.name.includes(q));
+    if (!hits.length) return '<li class="note">No model file name has that.</li>';
+    return hits.slice(0, 24).map(p => gxFig(p, g)).join('') + (hits.length > 24 ? `<li class="note">${esc(`${nf.format(hits.length - 24)} more: type more of the name.`)}</li>` : '');
+  }
+  function gxPicsHtml(g) {
+    if (!GX.pics) return `<div class="gx-stage">${gxThumb(g, true)}<div class="gx-stage-txt"><p class="note">Pictures are off, so Save Garage shows the category’s drawing. With pictures on, your browser loads the pictures of a garment’s model from GTA VI Explorer (six.mics.dev): that site then sees your IP address and which pictures are asked for (so, which models are on screen), but no referrer, account or save file.</p>
+      <p><button type="button" class="btn small" data-act="gx-pics" data-on="1">Show pictures</button></p></div></div>`;
+    const mine = gxMine(g), all = gxPicsOf(g), key = g.model ? `${g.type}_${g.body}_${g.model}` : '';
+    const why = mine ? `<p class="note"><span class="wd-tag gx-grade gx-grade--mine">Your pick</span> <span data-no-i18n>${esc(mine.name)}</span>. Not verified: you chose it. It is kept in this browser only and changes nothing in the catalogue or in saves.</p>
+        <p><button type="button" class="btn small quiet" data-act="gx-unpick" data-id="${esc(g.id)}">Remove my pick</button></p>`
+      : all.length ? `<p class="note">${esc(all.length > 1 ? `The first of ${all.length} pictures of its model` : 'The picture of its model')} <span data-no-i18n>${esc(key)}</span>, from GTA VI Explorer, in a colour the site picked. Which colour and variant this garment is isn’t known.</p>`
+      : `<p class="note">${!g.name ? 'No picture: no name hashes to this garment yet, so its model isn’t known.' : !g.model ? 'No picture: its name doesn’t give a model.' : 'No picture: GTA VI Explorer has no picture of its model.'}</p>`;
+    const list = all.length > 1 || (mine && all.length) ? `<div class="gx-pics"><p class="note">${esc(`All pictures of its model (${all.length}).`)} Picking one marks it as your pick for this garment.</p>
+        <ul class="gx-figs">${all.map(p => gxFig(p, g)).join('')}</ul></div>` : '';
+    return `<div class="gx-stage">${gxThumb(g, true)}<div class="gx-stage-txt">${why}</div></div>${list}
+      <details class="gx-picker"${GX.pickQ ? ' open' : ''}><summary>Choose a picture yourself</summary>
+        <p class="note">Search GTA VI Explorer’s ${esc(nf.format(GX.picAll.length))} model pictures by file name. Your pick is kept in this browser only, is marked as yours wherever this garment shows, and changes nothing in the catalogue or in saves.</p>
+        <span class="search">${ic('search')}<input type="search" placeholder="Model file name" aria-label="Search model pictures by file name" value="${esc(GX.pickQ)}" data-gx-pick-q autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></span>
+        <ul class="gx-figs" data-gx-pick-list aria-live="polite">${gxPickList(g)}</ul></details>
+      <p class="note"><button type="button" class="btn small quiet" data-act="gx-pics" data-on="0">Turn pictures off</button></p>`;
+  }
+  // the details dialog: everything known about one garment, the model page link, and its pictures when they are on
+  let gxDlg = null, gxDlgFor = null;
+  function gxDetail(g, state) {
+    const D_ = GX.data || {}, link = g.link ? (D_.explorer?.item || 'https://six.mics.dev/clothes?item=') + encodeURIComponent(g.link) : '';
+    const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
+    const seen = (g.states || []).map(st => `<span data-no-i18n>${esc(gxState(st))}</span>`).join(', ');
+    const cands = (g.candidates || []).map(c => `<li><a href="${esc((D_.explorer?.item || '') + encodeURIComponent(c))}" target="_blank" rel="noopener noreferrer" data-no-i18n>${esc(c)}${ic('external', 1)}</a></li>`).join('');
+    const nameFrom = g.name ? `<code data-no-i18n>${esc(g.name)}</code><br><span class="note">From ${esc(GX_FROM[g.nameFrom] || 'the catalogue')}.</span>` : '<span class="note">Not known: no name hashes to it yet.</span>';
+    return `<div class="dialog-box gx-box">
+      <div class="lightbox-head"><div class="lightbox-txt"><h2 id="gx-title" data-no-i18n>${esc(g.label)}</h2>
+          <p class="lightbox-sub"><span class="fig" data-no-i18n>0x${esc(g.id.toUpperCase())}</span> · ${esc(GX_CAT[g.cat] || g.cat)}</p></div>
+        <button type="button" class="btn small quiet" data-act="gx-close">Close</button></div>
+      ${gxPicsHtml(g)}
+      <dl class="gx-dl">
+        ${row('For', g.who.length ? g.who.map(whoName).join(', ') : 'Not known')}
+        ${row('Name', nameFrom)}
+        ${row('How sure', g.grade ? `${gxBadge(g)} ${esc(GX_GRADE[g.grade][1])}` : g.nameFrom === 'catalogue' ? 'The item catalogue’s name.' : '')}
+        ${row('Model and colour', g.model ? `<span data-no-i18n>${esc(g.type)} ${esc(g.body)}</span>, model <span class="fig" data-no-i18n>${esc(g.model)}</span>, colour variant <span class="fig" data-no-i18n>${esc(g.colour)}</span>` : '')}
+        ${row('Slot', g.slot ? `<span data-no-i18n>${esc((D_.slots?.[g.slot] || '0x' + g.slot.toUpperCase()).replace(/^slotid_wardrobe_/, '').replace(/_/g, ' '))}</span>` : g.inCatalogue ? '' : 'No wardrobe row: not in the item catalogue')}
+        ${row('Worn here as', state ? `<span data-no-i18n>${esc(gxState(state))}</span>` : '')}
+        ${row('Worn in outfits as', seen)}
+        ${row('In bundled outfits', (g.outfits || []).map(id => `<span data-no-i18n>${esc(gxOutfitName(id))}</span>`).join(', '))}
+        ${row('Tags', (g.tags || []).map(wdTag).join(' '))}
+        ${row('Note', g.note ? esc(g.note) : '')}
+      </dl>
+      ${link ? `<p class="gx-link"><a class="btn small" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Model page on GTA VI Explorer${ic('external', 1)}</a>
+        <span class="note">The site shows the model <span data-no-i18n>${esc(g.link)}</span> in a colour it picked: the colour and variant aren’t matched.</span></p>` : ''}
+      ${cands ? `<div class="gx-cands"><p class="note">Possible models, not matched to this garment:</p><ul>${cands}</ul></div>` : ''}
+    </div>`;
+  }
+  function openGarment(id, from, state) {
+    const g = gx(id) || {id: String(id).replace(/^0x/i, '').toLowerCase().padStart(8, '0'), label: 'Unknown garment', cat: 'other', who: []};
+    if (gxDlg) gxDlg.close();
+    GX.pickQ = '';
+    gxDlgFor = {g, state};
+    const d = gxDlg = document.createElement('dialog');
+    d.className = 'dialog gx-dialog';
+    d.setAttribute('aria-labelledby', 'gx-title');
+    d.setAttribute('closedby', 'any');             // light dismiss where supported; the click below does it elsewhere
+    d.innerHTML = gxDetail(g, state);
+    d.addEventListener('close', () => {             // back to the garment it opened from (redrawn if a pick changed the page)
+      gxDlg = gxDlgFor = null; d.remove();
+      (from?.isConnected ? from : $(`[data-act="gx-open"][data-id="${CSS.escape(g.id)}"]`))?.focus({preventScroll: true});
+    });
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });   // the box fills the dialog: this is the backdrop
+    document.body.append(d);
+    d.showModal();
+    d.querySelector('[data-act="gx-close"]')?.focus();
+  }
+  // the pictures switch or a pick changed: the page and the open dialog show it (focus: what to focus in the dialog)
+  function gxRefresh(focus) {
+    if (S.tab === 'wardrobe') wdRender(true);
+    if (!gxDlg || !gxDlgFor) return;
+    gxDlg.innerHTML = gxDetail(gxDlgFor.g, gxDlgFor.state);
+    (gxDlg.querySelector(focus) || gxDlg.querySelector('[data-act="gx-close"]'))?.focus();
+  }
+  // the catalogue's garments for the filters (search, category, colour variant, character, named only)
+  function gxList(who) {
+    const q = GX.q.trim().toLowerCase().replace(/^0x/, '');
+    return GX.data.garments.filter(g => (GX.who === 'both' || g.who.includes(who)) && (!GX.cat || g.cat === GX.cat)
+      && (!GX.colour || g.colour === GX.colour) && (!GX.named || g.name) && (q.length < 2 || g.text.includes(q)));
+  }
+  function gxMain(s, who) {
+    const head = `<div class="section-head of-head"><h3>Clothing catalogue</h3><span class="wd-tag">Read only</span>
+        <p>Every garment Save Garage knows: the item catalogue, the bundled saved outfits’ garments and costume pieces, and garments named by a hash search. Click one for its details. Nothing here changes the save.</p></div>`;
+    gxLoad();
+    if (!GX.data) return head + '<div class="callout">Reading the catalogue…</div>';
+    if (GX.data.failed) return head + `<div class="callout danger">${esc('Couldn’t read the clothing catalogue (' + GX.data.failed + ').')}</div>`;
+    const tabs = `<div class="row gx-tabs" role="group" aria-label="Show">${[['garments', 'Garments'], ['outfits', 'Outfits']].map(([k, n]) =>
+      `<button type="button" class="btn small${GX.tab === k ? ' primary' : ''}" data-act="gx-tab" data-tab="${k}" aria-pressed="${GX.tab === k}">${n}</button>`).join('')}
+      <label class="toggle gx-pics-switch"><input type="checkbox" role="switch" data-gx="pics" ${GX.pics ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Pictures from GTA VI Explorer</label>
+      <label class="ga-sel gx-sel">Characters <select data-gx="who"><option value="this" ${GX.who === 'this' ? 'selected' : ''}>${whoName(who)}</option><option value="both" ${GX.who === 'both' ? 'selected' : ''}>Both</option></select></label></div>`;
+    const picNote = `<p class="note gx-pics-note">${GX.pics ? 'Pictures load from GTA VI Explorer (six.mics.dev), which sees your IP address and which pictures are asked for, but no referrer, account or save file. Each shows the model the garment’s name gives, in a colour the site picked: 1/N means its model has N pictures and which one the garment is isn’t known. A picture marked with a person is your own pick.'
+      : 'Pictures are off: each garment shows its category’s drawing. Turned on, they load from GTA VI Explorer (six.mics.dev), which then sees your IP address and which pictures are asked for; they show a garment’s model, not its exact colour.'}</p>`;
+    if (GX.tab === 'outfits') return head + tabs + picNote + gxOutfits(who);
+    const base = GX.data.garments.filter(g => GX.who === 'both' || g.who.includes(who)), list = gxList(who);
+    const cats = {}; for (const g of base) cats[g.cat] = (cats[g.cat] || 0) + 1;
+    const colours = [...new Set(base.filter(g => g.colour && (!GX.cat || g.cat === GX.cat)).map(g => g.colour))].sort();
+    if (GX.colour && !colours.includes(GX.colour)) GX.colour = '';
+    const tools = `<search class="finder gx-tools"><span class="search">${ic('search')}<input type="search" placeholder="Search name, type, hash or note" aria-label="Search the clothing catalogue" value="${esc(GX.q)}" data-gx-q autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></span>
+      <label class="ga-sel gx-sel">Category <select data-gx="cat"><option value="">All (${nf.format(base.length)})</option>${GX.data.categories.filter(c => cats[c]).map(c =>
+        `<option value="${c}" ${GX.cat === c ? 'selected' : ''}>${esc(`${GX_CAT[c] || c} (${nf.format(cats[c])})`)}</option>`).join('')}</select></label>
+      <label class="ga-sel gx-sel">Colour variant <select data-gx="colour"><option value="">All</option>${colours.map(c => `<option value="${c}" ${GX.colour === c ? 'selected' : ''} data-no-i18n>${c}</option>`).join('')}</select></label>
+      <label class="toggle"><input type="checkbox" role="switch" data-gx="named" ${GX.named ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Only named garments</label></search>
+      <p class="note">The colour variant is the number in the garment’s name (001 is usually the first colourway). Which colour each number is isn’t known.</p>`;
+    const shown = list.slice(0, GX.limit);
+    const tiles = shown.map(g => `<li><button type="button" class="gx-tile" data-act="gx-open" data-id="${g.id}">${gxThumb(g, true)}
+        <span class="nm" data-no-i18n>${esc(g.label)}</span><span class="sub" data-no-i18n>${esc(gxNums(g) || (g.outfits?.length ? g.outfits.map(gxOutfitName).join(', ') : ''))}</span>
+        <span class="sub fig" data-no-i18n>0x${g.id.toUpperCase()}</span>${gxMineNote(g) ? `<span class="sub">${gxMineNote(g)}</span>` : ''}${gxBadge(g)}</button></li>`).join('');
+    return head + tabs + picNote + tools + `<p class="note" aria-live="polite">${esc(`${nf.format(list.length)} garments`)}</p>
+      ${list.length ? `<ul class="gx-grid" aria-label="Garments">${tiles}</ul>` : '<div class="empty"><p>No garments match. Clear the search or the filters.</p></div>'}
+      ${list.length > shown.length ? `<div class="more"><button class="btn small" data-act="gx-more">${esc(`Show more (${nf.format(list.length - shown.length)} left)`)}</button></div>` : ''}`;
+  }
+  // the bundled saved outfits as previews: every garment, and the game outfit on GTA VI Explorer with the same models
+  function gxOutfits(who) {
+    const D_ = GX.data, list = D_.outfits.filter(o => GX.who === 'both' || o.who === who);
+    return `<p class="note">The saved outfits Saved outfits can copy, each with all its garments. Where the named garments’ models are all in one of the game’s own outfits, that outfit on GTA VI Explorer is linked as a candidate: its colours and any unnamed pieces aren’t compared.</p>
+      <ul class="gx-outfits" aria-label="Bundled outfits">${list.map(o => {
+        const x = o.explorer, url = x ? D_.explorer.outfit.replace('{who}', o.who).replace('{n}', x[0]) : '';
+        return `<li><article class="gx-outfit"><header><h4 data-no-i18n>${esc(o.name || 'Outfit')}</h4><span class="note">${esc(`${whoName(o.who)} · ${nf.format(o.kits.length)} garments`)}</span></header>
+          <ul class="gx-chips">${o.kits.map(([g, st]) => `<li>${gxChip(g, st)}</li>`).join('')}</ul>
+          ${gxLookHtml(o.who, o.kits)}
+          ${x ? `<footer><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(`Game outfit ${x[0]} on GTA VI Explorer`)}${ic('external', 1)}</a>
+            <span class="wd-tag gx-grade gx-grade--candidate">Candidate</span> <span class="note">${esc(`${nf.format(x[1])} of ${nf.format(x[2])} garments compared`)}</span></footer>` : ''}</article></li>`; }).join('')}</ul>`;
   }
   // ---- Custom Outfit Editor (engine/outfiteditor.py, experimental): a character's 11 saved-outfit slots and the outfit it
   // has on (GET /api/outfit-editor). Each slot can be set to a list of garments, a name label and the flag; the draft
@@ -2870,7 +3113,7 @@
   // a word for a slot the catalogue's names and categories don't give: the gloves (filed under "bags", unnamed) sit at
   // joaat('slotid_wardrobe_gloves'), so searching "gloves" finds them
   const slotHint = e => e.s === 'f5da1b9e' ? 'gloves' : '';
-  // a garment's name: the item catalogue's type words for a garment name, else as given
+  // a garment's name when the clothing catalogue hasn't come yet: the catalogue's type words for a garment name, else as given
   const oeKitLabel = k => { const m = /^garment_s01_([a-z]+)_/.exec(k.name || ''); return m ? S.catalog?.types?.[m[1]] || k.name : k.name; };
   // how a garment is worn (StateName): the states seen on it first, then the others, which the check flags as unverified
   function oeStatePick(c, k) {
@@ -2897,7 +3140,7 @@
     const sel = (OE.sel[s.file] ||= {})[who] || 'current', dr = draftOf(s.file).outfitEditor?.[who] || {slots: {}};
     const opts = `<option value="current" ${sel === 'current' ? 'selected' : ''}>Worn now (read only)</option>` + c.slots.map((sl, i) =>
       `<option value="${sl.slot}" ${sel === sl.slot ? 'selected' : ''}>Slot ${i + 1}: ${esc(oeSlotLabel(c, sl, s.file, who))}</option>`).join('');
-    const comp = (k, slot) => `<li class="oe-kit"><span data-no-i18n>${esc(oeKitLabel(k) || 'Costume piece')}</span>
+    const comp = (k, slot) => `<li class="oe-kit">${gxChip(k.id, k.state, oeKitLabel(k), true)}
         <span class="fig" data-no-i18n>0x${esc(k.id.toUpperCase())}</span> <span class="note" data-no-i18n>${esc((k.slotName || k.cat || '').replace(/^slotid_wardrobe_/, '').replace(/_/g, ' '))}</span>
         ${k.owned === false ? '<span class="note">not in the wardrobe</span>' : ''}${slot ? oeStatePick(c, k) : ''}${slot ? ` <button class="btn small quiet" data-act="oe-remove" data-id="${k.id}">Remove</button>` : ''}</li>`;
     let body = '';
@@ -2905,6 +3148,7 @@
       const cur = c.current, empties = c.slots.filter(sl => !oeNow(s.file, who, c, sl.slot));
       body = `<p class="note">The outfit ${whoName(who)} has on (slot <span data-no-i18n>${esc(cur.slot)}</span>). Change what is worn under Equip item by hash, or save it as a new outfit and add to it.</p>
         <ul class="oe-kits">${cur.kits.map(k => comp(k, false)).join('')}</ul>
+        ${gxLookHtml(who, [...cur.kits.map(k => [k.id, k.state]), ...cur.wornElsewhere.map(h => [h, ''])])}
         ${cur.wornElsewhere.length ? `<p class="note">Also worn, kept outside the outfit by the game (hats, glasses): <span class="fig" data-no-i18n>${cur.wornElsewhere.map(h => '0x' + h.toUpperCase()).join(', ')}</span></p>` : ''}
         <div class="row"><button class="btn small primary" data-act="oe-from-current" ${empties.length ? '' : 'disabled'}>Save as a new outfit</button>
           ${cur.wornElsewhere.length ? '<label><input type="checkbox" data-oe="with-props" checked> with the hat and glasses</label>' : ''}
@@ -2917,11 +3161,12 @@
       const others = c.slots.filter(sl => sl.slot !== sel && !oeNow(s.file, who, c, sl.slot));
       const saves = (S.state?.slots || []).filter(x => x.file !== s.file);
       body = `<ul class="oe-kits">${kits.length ? kits.map(([id, st]) => comp({...oeKitInfo(c, id), state: st}, true)).join('') : '<li class="note">No garments.</li>'}</ul>
+        ${gxLookHtml(who, kits)}
         <div class="row"><label>Name <select data-oe="label"><option value="00000000" ${!t || t.label === '00000000' ? 'selected' : ''}>(none: empty slot)</option>${labels}</select></label>
           <label class="oe-flag">Flag <span class="with-unit"><input type="number" inputmode="numeric" min="0" max="999" step="1" data-oe="flag" value="${t?.flag || 0}" aria-describedby="oe-flag-help" ${t?.kits?.length ? '' : 'disabled'}></span> <span class="note" id="oe-flag-help">(meaning unknown; the game writes 0, or 1-3 on outfits a player saved)</span></label></div>
         <search><form class="row" onsubmit="return false"><label class="vh" for="oe-q">Search the catalogue</label><input id="oe-q" type="search" class="in" data-oe="q" placeholder="Search garments, or a hash" value="${esc(OE.q)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
           <button class="btn small" type="submit" data-act="oe-add-hash">Add this hash</button></form></search>
-        ${found.length ? `<ul class="oe-found">${found.map(e => `<li><button class="btn small quiet" data-act="oe-add" data-id="${e.id}">Add</button> <span data-no-i18n>${esc(wdName(e, S.catalog.types))}</span> <span class="fig" data-no-i18n>0x${e.id.toUpperCase()}</span> <span class="note">${esc(e.cat)}</span></li>`).join('')}</ul>` : ''}
+        ${found.length ? `<ul class="oe-found">${found.map(e => `<li><button class="btn small quiet" data-act="oe-add" data-id="${e.id}">Add</button> ${gxThumb(gx(e.id))}<span data-no-i18n>${esc(gx(e.id)?.label || wdName(e, S.catalog.types))}</span> <span class="fig" data-no-i18n>0x${e.id.toUpperCase()}</span> <span class="note">${esc(e.cat)}</span></li>`).join('')}</ul>` : ''}
         <div class="row of-acts">
           <button class="btn small" data-act="oe-clear" ${t ? '' : 'disabled'}>Empty this slot</button>
           <label>Duplicate to <select data-oe="dup"><option value="">…</option>${others.map(sl => `<option value="${sl.slot}">Slot ${c.slots.indexOf(sl) + 1}</option>`).join('')}</select></label>
@@ -3101,13 +3346,11 @@
   // replacing: this outfit replaces one in a slot chosen under Your outfit slots; room: an empty slot is left for it
   function ofCard(c, o, title, on, replacing, room) {
     const can = ofCan(c, o), pickable = can && (on || room), names = [], adds = [];
-    let pieces = 0;
-    for (const g of o.garments) {
-      const name = ofGarmentName(g), add = pickable && g.catalog && !g.owned;
-      if (name) names.push(`<li${add ? ' class="add"' : ''}><span data-no-i18n>${esc(name)}</span></li>`); else pieces++;   // the name isolated, the item in the page's direction
+    for (const g of o.garments) {                   // each garment's chip opens its details (Clothing catalogue); costume pieces too
+      const add = pickable && g.catalog && !g.owned;
+      names.push(`<li${add ? ' class="add"' : ''}>${gxChip(g.id, g.state, ofGarmentName(g) || 'Costume piece')}</li>`);
       if (add) adds.push(g.id);
     }
-    if (pieces) names.push(`<li class="of-pieces">${pieces === 1 ? '1 costume piece' : `${nf.format(pieces)} costume pieces`}</li>`);
     const note = o.state === 'has' ? 'Already in this save.'
       : !can ? 'Its wardrobe items can’t be added to this inventory.'
       : replacing ? 'Will replace one of your outfits.'
@@ -3118,7 +3361,8 @@
           aria-describedby="${id}-g${note ? ` ${id}-note` : ''}">
         <span class="txt">${title ? ofTitleHtml(o, title) : `<span class="nm">${esc(`Outfit ${o.number}`)}</span>`}
         <span class="wd-tag">${o.src === 'both' ? 'In both saves' : o.tested ? 'Tested on PS5' : 'In one save only'}</span></span></label>
-      <ul class="of-garments" id="${id}-g">${names.join('')}</ul>${note ? `<p class="of-note" id="${id}-note">${note}</p>` : ''}</li>`;
+      <ul class="of-garments" id="${id}-g">${names.join('')}</ul>${note ? `<p class="of-note" id="${id}-note">${note}</p>` : ''}
+      ${gxLookHtml(c.key, o.garments.map(g => [g.id, g.state]))}</li>`;
   }
   // an outfit's name as the page shows it: the game's name (numbered when two share it) and the variant in the page's words
   const ofTitleHtml = (o, title) => `<span class="nm"><span data-no-i18n>${esc(title)}</span>${o.variant && OF_VARIANT[o.variant] ? ` <span class="of-var">${OF_VARIANT[o.variant]}</span>` : ''}</span>`;
@@ -5525,7 +5769,7 @@
     ['gta6-ps5-to-victory', 'https://github.com/Noamb15/gta6-ps5-to-victory', 'Noamb15',
       'Save Garage reads and writes the game’s save container with code ported from it, for saves from an Xbox, VIctory and Whiplash.', 'MIT'],
     ['gta6-hash-database', 'https://github.com/NotHGM/gta6-hash-database', 'NotHGM',
-      'The clothing data names garments by hashing over the game’s model file names it lists, and links each garment to its model.', 'MIT']];
+      'The Clothing catalogue names garments by hashing over the game’s model file names it lists, and links each garment to its model.', 'MIT']];
   // [name, where to find them when it isn't GitHub, what they did]
   const PEOPLE = [
     ['HelloMoon-1', '', 'PS5 Pro send-back support, the PS5 menu names in every language, troubleshooting for players in China, safer send-backs, reusing a download, saves on this computer, the transfer diagnostic, the save-padding fix, and the plate and spot-picker ideas.'],
@@ -5549,7 +5793,8 @@
         <p class="note">Come say hello in the Save Garage community: ${outLink('https://discord.gg/7EMQKtMX48', 'Join our Discord')}</p></section>
       <div class="credits">
         <section aria-labelledby="cr-code"><h2 id="cr-code">Built on</h2>
-          <ul class="made">${made}</ul></section>
+          <ul class="made">${made}</ul>
+          <p class="note">The Clothing catalogue links each garment to its model’s page on ${outLink('https://six.mics.dev', 'GTA VI Explorer')}, and an outfit to its 3D outfit customizer. Its pictures belong to Rockstar Games and the site grants no licence to reuse them, so none is bundled: with Pictures turned on in the catalogue (off by default), your browser loads them from the site. Its 3D models aren’t used or downloaded.</p></section>
         <section aria-labelledby="cr-people"><h2 id="cr-people">Contributors</h2>
           <ul class="people">${people}</ul></section>
         <section aria-labelledby="cr-art"><h2 id="cr-art">GTA VI artwork</h2><p>From Rockstar Games’ GTA VI website, resized.</p>
@@ -5562,7 +5807,7 @@
           <h3>Weapons</h3>${pics('weapons', ART.credits.weapons)}
           <h3>Vehicles</h3>${pics('vehicles', ART.credits.vehicles)}</section>
         <section aria-labelledby="cr-type"><h2 id="cr-type">Fonts and icons</h2>
-          <p>Archivo and Onest, SIL Open Font License 1.1. Icons from Lucide, ISC licence, and the GitHub mark from Simple Icons, CC0. The wordmark, the app icon and the gun and ammo icons were drawn for Save Garage.</p>
+          <p>Archivo and Onest, SIL Open Font License 1.1. Icons from Lucide, ISC licence, and the GitHub mark from Simple Icons, CC0. The wordmark, the app icon, the gun and ammo icons and some clothing drawings were drawn for Save Garage.</p>
           <ul class="src-links" data-no-i18n><li>${outLink('fonts/Archivo-OFL.txt', 'Archivo-OFL.txt')}</li><li>${outLink('fonts/Onest-OFL.txt', 'Onest-OFL.txt')}</li><li>${outLink('icons-LICENSE.txt', 'icons-LICENSE.txt')}</li></ul></section>
         <div class="row"><button class="btn primary" data-act="go" data-view="back">Continue${ic('arrow-right', 1)}</button></div>
       </div>`;
@@ -6335,6 +6580,19 @@
     if (a === 'support-later' || a === 'support-close') { supportClose(); return; }
     if (a === 'art-preview') { openLightbox(b.dataset, b); return; }
     if (a === 'lightbox-close') { lightboxDlg?.close(); return; }
+    if (a === 'gx-open') { openGarment(b.dataset.id, b, b.dataset.state); return; }      // a garment's details (Clothing catalogue)
+    if (a === 'gx-close') { gxDlg?.close(); return; }
+    if (a === 'gx-pics') { GX.pics = b.dataset.on === '1'; gxSavePics(); gxRefresh(GX.pics ? '.gx-picker summary' : '[data-act="gx-pics"][data-on="1"]'); return; }
+    if (a === 'gx-pick' || a === 'gx-unpick') {     // the person's own picture for a garment (pressed again: removed)
+      const id = b.dataset.id, k = b.dataset.key;
+      if (a === 'gx-unpick' || GX.mine[id] === k) delete GX.mine[id]; else GX.mine[id] = k;
+      gxSavePics(); gxRefresh(a === 'gx-pick' ? `[data-act="gx-pick"][data-key="${CSS.escape(k)}"]` : '[data-act="gx-close"]'); return;
+    }
+    if (a === 'gx-tab' || a === 'gx-more') {
+      const was = GX.limit;                          // Show more: the keyboard goes on at the first garment it adds
+      if (a === 'gx-tab') { GX.tab = b.dataset.tab; GX.limit = GX_PAGE; } else GX.limit += GX_PAGE * 2;
+      wdRender(true); $(a === 'gx-tab' ? `[data-act="gx-tab"][data-tab="${GX.tab}"]` : `.gx-grid > li:nth-child(${was + 1}) .gx-tile`)?.focus(); return;
+    }
     if (a === 'go') {
       const v = b.dataset.view;
       // Send back opens at once, and a full check of the backup follows (about a second for a whole download), which
@@ -6986,6 +7244,17 @@
       .catch(e => toast(ERR[e.code] || ERR.internal));
   });
 
+  // a garment picture the site doesn't serve (or no connection): the drawing (or "Not available") shows again, and the
+  // picture isn't asked for again until the page reloads. 'error' doesn't bubble, so this listens on the way down
+  document.addEventListener('error', e => {
+    const im = e.target;
+    if (!(im instanceof HTMLImageElement) || !im.classList.contains('gx-img')) return;
+    GX.failed.add(im.getAttribute('src'));
+    const box = im.parentElement;
+    im.remove();
+    if (box?.classList.contains('gx-thumb')) { box.classList.remove('pic', 'mine'); box.querySelector('.gx-pic-tag')?.remove(); }
+  }, true);
+
   let oeTimer = 0;                                 // the Outfit editor's catalogue search, as you type (keeps the caret)
   document.addEventListener('input', e => {
     const el = e.target;
@@ -6993,6 +7262,17 @@
       clearTimeout(oeTimer);
       oeTimer = setTimeout(() => { EQ.q = el.value; const pos = el.selectionStart; wdRender(true);
         const n = $('[data-eq-q]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250);
+      return;
+    }
+    if (el.dataset?.gxQ !== undefined) {           // the Clothing catalogue's search
+      clearTimeout(oeTimer);
+      oeTimer = setTimeout(() => { GX.q = el.value; GX.limit = GX_PAGE; const pos = el.selectionStart; wdRender(true);
+        const n = $('[data-gx-q]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250);
+      return;
+    }
+    if (el.dataset?.gxPickQ !== undefined) {       // the details dialog's picture search: only the results redraw
+      clearTimeout(oeTimer);
+      oeTimer = setTimeout(() => { GX.pickQ = el.value; const l = gxDlg?.querySelector('[data-gx-pick-list]'); if (l && gxDlgFor) l.innerHTML = gxPickList(gxDlgFor.g); }, 150);
       return;
     }
     if (el.dataset?.oe !== 'q') return;
@@ -7081,6 +7361,12 @@
     if (el.dataset.of !== undefined && el.type === 'checkbox') onOutfitBox(el);
     if (el.dataset.ofSlot !== undefined) onOutfitSlot(el);
     if (el.dataset.oe !== undefined) onOutfitEditorChange(el);
+    if (el.dataset.gx !== undefined) {               // the Clothing catalogue's filters
+      const k = el.dataset.gx;
+      GX[k] = el.type === 'checkbox' ? el.checked : el.value; GX.limit = GX_PAGE;
+      if (k === 'pics') gxSavePics();
+      wdRender(true); $(`[data-gx="${k}"]`)?.focus();
+    }
     if (el.dataset.eqOpt !== undefined && el.type === 'checkbox') { const s = slotOf(S.slot); if (s) { const d = draftOf(s.file); d.equip ||= {}; (d.equip[S.wd.who] ||= {equip: [], unequip: []})[el.dataset.eqOpt] = el.checked; } }       // no re-render: the typed hash stays
     if (el.dataset.wdGame !== undefined) { S.wd.game = el.checked; S.wd.limit = WD_PAGE; const m = $('#wd-main'), s = slotOf(S.slot); if (m && s) m.innerHTML = wdMain(s); $('[data-wd-game]')?.focus(); }
     if (el.dataset.wdGunpick !== undefined) { S.wd.gun = el.value; S.wd.limit = WD_PAGE; S.wd.q = ''; const m = $('#wd-main'), s = slotOf(S.slot); if (m && s) m.innerHTML = wdMain(s); $('[data-wd-gunpick]')?.focus(); }

@@ -538,7 +538,7 @@ img[src$="jason-portrait-1200.webp"] { --eyes-x: .525; --eyes-y: .275; }
 /* ================================================================ sections and field rows */
 .section-head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .5rem var(--sg-space-4); margin: 0 0 var(--sg-space-4); }
 .section-head > h2, .section-head > h3 { grid-column: 1; }
-.section-head > .risk, .section-head > .note, .section-head > .head-actions, .section-head > .btn { grid-column: 2; justify-self: start; }
+.section-head > .risk, .section-head > .note, .section-head > .head-actions, .section-head > .btn, .section-head > .wd-tag { grid-column: 2; justify-self: start; }
 .section-head > .head-actions, .section-head > .btn { justify-self: end; }
 .section-head p { grid-column: 1 / -1; color: var(--sg-text-2); font-size: var(--sg-text-small); max-width: var(--sg-measure); }
 .section-head p + p { margin-top: -.1rem; }
@@ -723,13 +723,132 @@ img[src$="jason-portrait-1200.webp"] { --eyes-x: .525; --eyes-y: .275; }
 .of-card.off .nm { color: var(--sg-text-2); }
 @media (hover: hover) and (pointer: fine) { .of-card:not(.off):not(.on):hover { border-color: rgb(255 255 255 / .3); background: var(--sg-surface-2); } }
 .of-card:has(input:focus-visible) { outline: 2px solid var(--sg-focus); outline-offset: 2px; }
-.of-garments { display: flex; flex-wrap: wrap; gap: .1rem 0; list-style: none; margin: 0; padding: 0; padding-inline-start: 1.75rem; color: var(--sg-text-2); font-size: var(--sg-text-small); line-height: 1.4; }
-.of-garments li { overflow-wrap: anywhere; }
-.of-garments li:not(:last-child)::after { content: "·"; padding-inline: .4rem; color: var(--sg-text-3); }
-.of-garments li.add { color: var(--sg-text-1); }
-.of-garments li.of-pieces { color: var(--sg-text-3); }
+.of-garments { display: flex; flex-wrap: wrap; gap: .3rem; list-style: none; margin: 0; padding: 0; padding-inline-start: 1.75rem; }
+.of-garments li { display: flex; min-width: 0; max-width: 100%; }
+.of-garments li.add .gx-chip { border-color: rgb(253 93 98 / .45); }   /* a garment picking the outfit adds to the wardrobe */
 .of-note { margin: 0; padding-inline-start: 1.75rem; color: var(--sg-text-3); font-size: var(--sg-text-label); }
 .of-card.on .of-note { color: var(--sg-text-accent); }
+
+/* Clothing catalogue (engine/garments.py, read only): a garment as a chip (its category's drawing, name, model and colour
+   numbers) wherever outfits list garments, as a tile in the catalogue's grid, and its details in a modal <dialog>. The
+   drawing is the category's, tinted by category so a list reads at a glance; the tint is decoration only (the category
+   is also in words in the details). With pictures on, the site's picture lies over the drawing, so a picture that fails
+   to load just goes away; "1/N" in its corner: its model has N pictures; a person icon and a dashed edge: the person's
+   own pick. */
+.gx-thumb { --gx: oklch(74% .04 290); display: inline-grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--sg-radius-sm);
+  color: color-mix(in oklab, var(--gx) 85%, var(--sg-text-1)); background: color-mix(in oklab, var(--gx) 13%, var(--sg-surface-sunken));
+  border: 1px solid color-mix(in oklab, var(--gx) 30%, transparent); }
+.gx-thumb .icon { width: 1.2rem; height: 1.2rem; }
+.gx-thumb { position: relative; overflow: hidden; }
+.gx-thumb > .gx-img, .gx-fig-img > .gx-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  background: radial-gradient(circle at 50% 42%, oklch(56% .012 280), oklch(36% .012 280)); }   /* mid-grey: black and white garments both show */
+.gx-thumb.pic { border-color: var(--sg-line-1); }
+.gx-thumb.mine { border: 2px dashed var(--sg-text-accent); }
+.gx-pic-tag { position: absolute; inset-block-end: 1px; inset-inline-end: 1px; display: inline-grid; place-items: center; min-width: .9rem; padding: 0 .2rem;
+  border-radius: 3px; background: rgb(0 0 0 / .72); color: var(--sg-text-1); font-size: .6rem; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.gx-thumb .gx-pic-tag .icon { width: .6rem; height: .6rem; }
+.gx-thumb.big { width: 3.25rem; height: 3.25rem; border-radius: var(--sg-radius-md); }
+.gx-thumb.big .icon { width: 1.75rem; height: 1.75rem; }
+.gx-c-tops { --gx: oklch(76% .13 25); }
+.gx-c-bottoms { --gx: oklch(76% .11 250); }
+.gx-c-shoes { --gx: oklch(79% .12 60); }
+.gx-c-hats { --gx: oklch(77% .12 330); }
+.gx-c-glasses { --gx: oklch(80% .10 210); }
+.gx-c-jewellery { --gx: oklch(86% .12 90); }
+.gx-c-underwear { --gx: oklch(78% .12 0); }
+.gx-c-bags { --gx: oklch(80% .11 145); }
+.gx-c-piercings { --gx: oklch(77% .12 300); }
+.gx-c-costume { --gx: oklch(82% .11 175); }
+.gx-chip, .gx-tile { min-width: 0; max-width: 100%; border: 1px solid var(--sg-line-1); border-radius: var(--sg-radius-sm); background: rgb(255 255 255 / .03);
+  color: inherit; font: inherit; text-align: start; cursor: pointer; transition: border-color var(--sg-dur-fast), background-color var(--sg-dur-fast); }
+.gx-chip { display: inline-grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem; min-height: var(--sg-control-h); padding: .25rem .65rem .25rem .3rem; }
+.gx-chip-txt { display: grid; min-width: 0; line-height: 1.25; }
+.gx-chip .nm, .gx-tile .nm { font-weight: 600; font-size: var(--sg-text-small); overflow-wrap: anywhere; }
+.gx-chip .sub, .gx-tile .sub { color: var(--sg-text-3); font-size: var(--sg-text-label); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (hover: hover) and (pointer: fine) { .gx-chip:hover, .gx-tile:hover { border-color: rgb(255 255 255 / .3); background: var(--sg-surface-2); } }
+.gx-chip:focus-visible, .gx-tile:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px; }
+.oe-kit > .gx-chip { flex: 0 1 auto; }
+.gx-eq { margin-bottom: var(--sg-space-2); }
+.gx-tabs { margin-bottom: var(--sg-space-4); align-items: flex-end; }
+.gx-tabs .gx-pics-switch { margin-inline-start: auto; }
+.gx-tabs .gx-sel { margin-inline-start: auto; }
+.gx-tabs .gx-pics-switch + .gx-sel { margin-inline-start: 0; }
+.gx-pics-note { margin: 0 0 var(--sg-space-3); }
+.gx-tools { align-items: flex-end; gap: var(--sg-space-3); margin-bottom: var(--sg-space-2); }
+.gx-tools .search { flex: 1 1 16rem; }
+.gx-tools input[type="search"] { padding-inline-end: .9rem; }
+.gx-sel { flex: 0 1 13rem; }
+.gx-tools + .note { margin-bottom: var(--sg-space-3); }
+.gx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: var(--sg-space-2); list-style: none; padding: 0; margin: var(--sg-space-2) 0 0; }
+.gx-grid > li { display: grid; min-width: 0; }
+.gx-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; justify-items: start; gap: .1rem .7rem; padding: .6rem .7rem; }
+.gx-tile > .gx-thumb { grid-row: span 5; }
+.gx-tile > .gx-thumb.pic { width: 4.75rem; height: 4.75rem; }
+.gx-tile > :not(.gx-thumb) { grid-column: 2; }
+.gx-tile > .wd-tag { margin-top: .25rem; }
+.gx-tile .sub:empty { display: none; }
+.gx-grade--confirmed { color: var(--sg-text-1); border-color: var(--sg-line-control); }
+.gx-grade--ps5 { color: var(--sg-text-accent); border-color: color-mix(in oklab, var(--sg-text-accent) 45%, transparent); }
+.gx-grade--candidate { color: var(--sg-sign-yellow-text); border-color: rgb(246 215 50 / .4); border-style: dashed; }
+.gx-outfits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--sg-space-3); list-style: none; padding: 0; margin: var(--sg-space-3) 0 0; }
+.gx-outfits > li { display: grid; min-width: 0; }
+.gx-outfit { display: grid; align-content: start; gap: var(--sg-space-2); min-width: 0; padding: .7rem .8rem .8rem; border-radius: var(--sg-radius-sm);
+  background: var(--sg-surface-1); border: 1px solid var(--sg-line-1); }
+.gx-outfit header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem var(--sg-space-3); }
+.gx-outfit h4 { margin: 0; overflow-wrap: anywhere; }
+.gx-chips { display: grid; gap: .3rem; list-style: none; margin: 0; padding: 0; }
+.gx-chips > li { display: grid; min-width: 0; }
+.gx-outfit footer { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; font-size: var(--sg-text-small); }
+.gx-outfit footer a, .gx-cands a { color: var(--sg-text-accent); text-underline-offset: 2px; overflow-wrap: anywhere; }
+/* an outfit's link to GTA VI Explorer's 3D customizer, and the garments it can't show */
+.gx-look { display: grid; gap: .35rem; min-width: 0; margin: var(--sg-space-2) 0 0; }
+.gx-look p { margin: 0; }
+.gx-look details summary { cursor: pointer; color: var(--sg-text-2); font-size: var(--sg-text-small); width: fit-content; border-radius: 4px; }
+.gx-look details summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px; }
+.gx-look details ul { margin: .35rem 0 0; padding-left: 1.1rem; color: var(--sg-text-2); font-size: var(--sg-text-small); overflow-wrap: anywhere; }
+.gx-dialog { width: min(36rem, 100% - 2 * var(--sg-space-4)); }
+.gx-dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }   /* scrolling over the backdrop doesn't scroll the page */
+.gx-box { gap: var(--sg-space-3); }
+.gx-stage { display: flex; align-items: center; gap: var(--sg-space-4); padding: var(--sg-space-4); border-radius: var(--sg-radius-md);
+  border: 1px solid var(--sg-line-2); background: var(--sg-surface-sunken); }
+.gx-stage .gx-thumb.big { width: 5.5rem; height: 5.5rem; }
+.gx-stage .gx-thumb.big .icon { width: 2.75rem; height: 2.75rem; }
+.gx-stage .note { margin: 0; }
+.gx-stage .gx-thumb.pic { width: 9rem; height: 9rem; }
+.gx-stage-txt { display: grid; gap: .5rem; min-width: 0; }
+.gx-stage-txt p { margin: 0; }
+.gx-grade--mine { color: var(--sg-text-accent); border-color: color-mix(in oklab, var(--sg-text-accent) 45%, transparent); border-style: dashed; }
+.gx-pics p, .gx-picker p { margin: 0; }
+.gx-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .4rem; list-style: none; margin: .45rem 0 0; padding: 0; }
+.gx-figs > li { display: grid; min-width: 0; }
+.gx-figs > li.note { grid-column: 1 / -1; margin: 0; }
+.gx-fig { display: grid; align-content: start; gap: .25rem; min-width: 0; padding: .3rem; border: 1px solid var(--sg-line-1); border-radius: var(--sg-radius-sm);
+  background: rgb(255 255 255 / .03); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .gx-fig:hover { border-color: rgb(255 255 255 / .3); background: var(--sg-surface-2); } }
+.gx-fig:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px; }
+.gx-fig[aria-pressed="true"] { border: 2px dashed var(--sg-text-accent); }
+.gx-fig-img { position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 4px; background: var(--sg-surface-sunken); }
+.gx-na { color: var(--sg-text-3); font-size: var(--sg-text-label); text-align: center; }
+.gx-fig .nm { color: var(--sg-text-2); font-size: var(--sg-text-label); overflow-wrap: anywhere; }
+.gx-picker > * + * { margin-top: .45rem; }
+.gx-picker summary { cursor: pointer; color: var(--sg-text-2); font-size: var(--sg-text-small); width: fit-content; border-radius: 4px; }
+.gx-picker summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px; }
+.gx-picker input[type="search"] { width: 100%; padding-inline-start: 2.6rem; }
+.gx-dl { display: grid; gap: .55rem; margin: 0; }
+.gx-dl > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: .15rem var(--sg-space-3); }
+.gx-dl dt { color: var(--sg-text-3); font-size: var(--sg-text-label); font-weight: 600; padding-top: .1rem; }
+.gx-dl dd { margin: 0; min-width: 0; font-size: var(--sg-text-small); overflow-wrap: anywhere; }
+.gx-dl code { font-family: var(--sg-font-mono); font-size: var(--sg-text-label); overflow-wrap: anywhere; }
+.gx-link { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem var(--sg-space-3); }
+.gx-link .note { flex: 1 1 14rem; }
+.gx-cands p { margin: 0; }
+.gx-cands ul { margin: .3rem 0 0; padding-inline-start: 1.1rem; font-size: var(--sg-text-small); }
+.gx-link .icon, .gx-cands .icon, .gx-outfit footer .icon { width: .95rem; height: .95rem; margin-inline-start: .3rem; }
+@media (max-width: 600px) {
+  .gx-dl > div { grid-template-columns: minmax(0, 1fr); }
+  .gx-stage { flex-direction: column; text-align: center; }
+  .gx-tabs .gx-sel { margin-inline-start: 0; }
+}
 
 /* Garage: the garages as cards with their numbered spots, the cars to add with their spot and record, the models by
    class, the edition cars and the properties. Shares the Wardrobe's summary, category list, tags and switch. */

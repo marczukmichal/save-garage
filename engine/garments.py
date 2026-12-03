@@ -1,6 +1,7 @@
 # Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
-"""Notes on garments, as data (Save Garage feature module, GET /api/garments). READ ONLY: nothing here reads or writes a
-save, and nothing here is evidence for what the editors write. The names found by hashing (garmentdata.FOUND) and the
+"""The clothing catalogue (Save Garage feature module, the Wardrobe and gear section's "Clothing catalogue" part and the
+garment details the Outfit editor, Saved outfits and Equip item by hash show). READ ONLY: nothing here reads or writes
+a save, and nothing here is evidence for what the editors write. The names found by hashing (garmentdata.FOUND) and the
 notes below are for people to read; they are deliberately kept out of itemcatalog, outfitdata.NAMES, equip.EXTRA_NAMES
 and equip.NAMED_SLOT, which decide what may be written.
 
@@ -20,15 +21,30 @@ WHERE EACH PART COMES FROM (the 'nameFrom' and 'grade' of a garment)
               proven). A candidate is never shown as a match.
   Costume pieces (in bundled outfits, no wardrobe row, no name) are listed with the outfits that hold them.
 
-LINKS
-  GTA VI Explorer (six.mics.dev) has a page per model. A named garment gets the file name of its model (garmentdata.LINKS),
-  for a link to that page; a bundled outfit may get the number of the game outfit with the same models (OUTFIT_LINKS).
-  The page shows the model in a colour the site picked, so a link is never a match. No picture or 3D file is bundled.
+PICTURES (off until the person turns them on; a model's picture, never a match)
+  None is bundled. GTA VI Explorer (six.mics.dev) has pictures of the game's drawables; it grants no licence to reuse
+  them (its About page says the images belong to Rockstar Games), so the catalogue links to the model's page there
+  (garmentdata.LINKS), and only lists the pictures' paths (garment3d.PIECE_THUMBS and MODEL_THUMBS, as the site's own
+  lists give them). With pictures turned on, the person's browser loads them from the site, without a referrer.
+  'pictures' in build(): the two base addresses, and per model (type_body_number) the customizer's pieces (most-used
+  first) and the site's model files (the model page's file first). The page looks a garment up by the model its own
+  name gives: a candidate model or a costume piece gets none. Every picture is the model in a colour the site picked:
+  the page says which colour and variant the garment is isn't known, and how many pictures its model has.
+  'more': the site's other model files (cutscene characters', other bodies'), only for a picture the person picks
+  themselves for a garment. That pick stays in their browser, is shown as theirs and changes nothing here.
+
+3D PREVIEW (a link, never a match)
+  The site's outfit customizer dresses Jason or Lucia from its address (EXPLORER_LOOK). garment3d.PIECES lists, per
+  model, the customizer's pieces; a named garment gets 'piece3d' = [who, piece id, customizer slot, pieces of the model]
+  from the first of them (a fixed choice: no source says which drawable, colour or variant a hash is). Only a garment's
+  own name gives it a piece: never a candidate model, and never another character's body. The page puts an outfit's
+  pieces together and lists the garments it can't show, with the reason.
 """
 import re
 
 import equip
 import featurelib as fl
+import garment3d as G3
 import garmentdata as G
 import itemcatalog as IC
 import outfitdata as D
@@ -36,9 +52,11 @@ import outfitdata as D
 FEATURE = 'garments'
 EXPLORER_ITEM = 'https://six.mics.dev/clothes?item='
 EXPLORER_OUTFIT = 'https://six.mics.dev/customize?who=%s&outfit=%d'
+EXPLORER_LOOK = 'https://six.mics.dev/customize?who={who}&mix={mix}'   # mix: piece ids joined by '~'
 GARMENT = re.compile(r'^garment_s01_([a-z]+)_((?:m|f)[a-z]?[0-9])_([0-9]{3})_([0-9]{3})$')
 WHO_CODE = {'L': 'lucia', 'J': 'jason'}
 BODY_WHO = {'mr1': 'jason', 'fr1': 'lucia'}
+DRAWABLE = re.compile(r'^(?:player_story000_0[01]_)?([a-z]+)_((?:m|f)[a-z]?[0-9])_([0-9]{3})_')   # as garmentdata.LINKS
 
 STATES = {'%08x' % h: w for h, w in equip.STATES.items()}        # StateName words; other StateName hashes in the bundled outfits are unknown words
 
@@ -201,6 +219,28 @@ def _link(name):
     return d
 
 
+_PICTURES = []
+
+
+def pictures():
+    """The site's picture paths per model, for the page (see PICTURES above). Built once."""
+    if not _PICTURES:
+        pieces = {key: [[pid, G3.PIECE_THUMBS[pid]] for pid, _, _ in ps] for models in G3.PIECES.values()
+                  for key, ps in models.items()}
+        models, more = {}, []
+        for name, path in sorted(G3.MODEL_THUMBS.items()):
+            m = DRAWABLE.match(name)
+            if m:
+                models.setdefault('%s_%s_%s' % m.groups(), []).append([name, path])
+            else:
+                more.append([name, path])
+        for key, files in models.items():              # the model page's file first, then by name
+            files.sort(key=lambda f: f[0] != G.LINKS.get(key))
+        _PICTURES.append({'base': {'piece': G3.PIECE_BASE, 'model': G3.MODEL_BASE}, 'pieces': pieces, 'models': models,
+                          'more': more})
+    return _PICTURES[0]
+
+
 def build():
     """Every garment the app knows (the catalogue's wardrobe garments and piercings, the bundled outfits' garments and the
     garments only a name search found), the bundled outfits, the StateName words and the categories, for the page."""
@@ -247,21 +287,28 @@ def build():
         label = ev.get('label') or (types.get(t) or t if t else None)
         if not label:
             label = ('Unnamed piercing' if e['k'] == 'piercing' else 'Unnamed garment') if e else 'Costume piece'
+        pieces = G3.PIECES.get(BODY_WHO.get(body), {}).get('%s_%s_%s' % (t, body, model)) if t else None
         g = {'id': h, 'label': label, 'name': name, 'nameFrom': src, 'grade': grade, 'type': t, 'body': body, 'model': model,
              'colour': colour, 'cat': category, 'kind': e['k'] if e else ('clothing' if name else 'costume'), 'who': who,
              'slot': e['s'] if e else None,
              'tags': list(e.get('tg', [])) if e else [], 'inCatalogue': bool(e), 'outfits': in_outfits.get(h, []),
              'states': states.get(h, []), 'note': ev.get('note'), 'link': _link(name),
-             'candidates': [G.LINKS[k] for k in ev.get('models', []) if k in G.LINKS]}
+             'candidates': [G.LINKS[k] for k in ev.get('models', []) if k in G.LINKS],
+             'piece3d': [BODY_WHO[body], pieces[0][0], pieces[0][1], len(pieces)] if pieces else None}
         out.append({k: v for k, v in g.items() if v not in (None, [], False) or k in ('who', 'inCatalogue')})
     outfits = [{'id': o['id'], 'who': o['who'], 'name': o['name'], 'slot': o['slot'], 'kits': o['kits'],
                 'explorer': G.OUTFIT_LINKS.get(o['id'])} for o in D.OUTFITS]
     slots = sorted({g['slot'] for g in out if g.get('slot')})
     return {'feature': FEATURE, 'garments': out, 'outfits': outfits, 'states': STATES, 'categories': list(CATEGORIES),
             'slots': {s: equip.SLOT_NAME.get(int(s, 16)) for s in slots},
-            'explorer': {'item': EXPLORER_ITEM, 'outfit': EXPLORER_OUTFIT.replace('%s', '{who}').replace('%d', '{n}')},
+            'explorer': {'item': EXPLORER_ITEM, 'outfit': EXPLORER_OUTFIT.replace('%s', '{who}').replace('%d', '{n}'),
+                         'look': EXPLORER_LOOK},
+            'pictures': pictures(),
             'sources': {'names': 'NotHGM/gta6-hash-database (MIT): the game’s 3D model file names the search tries',
-                        'links': 'GTA VI Explorer (six.mics.dev): links to its model pages and outfit pages'}}
+                        'links': 'GTA VI Explorer (six.mics.dev): links to its model pages and its 3D outfit customizer, and '
+                                 'the paths of its pictures (garment3d, read %s). No licence covers its pictures or 3D models: '
+                                 'none is bundled, and the browser loads a picture from the site only when the person turns '
+                                 'pictures on' % G3.SOURCE['fetched']}}
 
 
 def info(h):

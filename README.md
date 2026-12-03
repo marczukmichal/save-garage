@@ -295,6 +295,11 @@ From version 1.30.0, Save Garage also asks GitHub whether a new version is out (
 carries nothing about you, your PS5 or your saves.
 If you click Download the key file (for saves from other platforms), it downloads that one file from GitHub; that request
 carries nothing about you or your saves either.
+If you turn on **Pictures from GTA VI Explorer** in the Clothing catalogue (off by default), your browser loads garment
+pictures from [GTA VI Explorer](https://six.mics.dev). That site then sees your IP address and browser, as with any
+website, and which pictures your browser asks for: so, which garment models are on the screen, for example those of an
+open save's outfits in the Outfit editor. The requests carry no referrer, no account ID and no save file. The setting,
+and any picture you pick for a garment yourself, stay in your browser.
 
 ## Signing in to GarlicSaves
 
